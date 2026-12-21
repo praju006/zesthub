@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+/* ZestHub brand: white, ink black, a little powder blue. */
+@theme inline {
+  --color-ink: #0a0a0a;
+  --color-canvas: #f7f8f9;
+  --color-line: #e8eaed;
+  --color-mute: #5f6368;
+  --color-sky: #bfd9ec;
+  --color-sky-soft: #e8f2f9;
+  --color-sky-deep: #1d4663;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes zh-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes zh-dot {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+@keyframes zh-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes zh-shimmer {
+  to { background-position: -200% 0; }
+}
+
+.zh-fade { animation: zh-fade 0.18s ease-out; }
+.zh-dot { animation: zh-dot 1.2s infinite; }
+.zh-float { animation: zh-float 3.2s ease-in-out infinite; }
+.zh-skeleton {
+  background: linear-gradient(90deg, #eef0f2 25%, #f7f8f9 37%, #eef0f2 63%);
+  background-size: 200% 100%;
+  animation: zh-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zh-fade, .zh-dot, .zh-float, .zh-skeleton { animation: none; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #d9dce0; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
