@@ -37,6 +37,10 @@ export async function streamRound(providers: Provider[], messages: Msg[], useToo
         }
       }
       const list = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([i, c]) => ({ ...c, id: c.id || `call_${i}_${Date.now()}` })).filter((c) => c.name)
+      if (!content.trim() && !list.length) {
+        lastErr = new Error('Empty response')
+        continue
+      }
       return { content, calls: list }
     } catch (e) {
       console.error(`[zestbot] provider "${p.name}" (${p.model}) failed:`, (e as Error).message, (e as { status?: number }).status ?? '')

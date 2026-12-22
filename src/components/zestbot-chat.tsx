@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUp, Copy, Lightbulb, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ArrowUp, Globe, Copy, Lightbulb, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { Zee } from './zee'
 import { Markdown } from './markdown'
 import { useToast } from './toast'
@@ -30,6 +30,8 @@ export function ZestBotChat({
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [web, setWeb] = useState(false)
+  const [topic, setTopic] = useState('')
   const [brainstorm, setBrainstorm] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
@@ -59,11 +61,13 @@ export function ZestBotChat({
     async (message: string) => {
       const m = message.trim()
       if (!m || busy) return
+      if (web && !topic.trim()) return toast('Enter a public search topic first', 'error')
+      const question = web ? 'Web ideas · ' + topic.trim() + '\n' + m : m
       setText('')
       setBusy(true)
       const uid = `u${Date.now()}`
       const aid = `a${Date.now()}`
-      setMsgs((p) => [...p, { id: uid, role: 'user', content: m }, { id: aid, role: 'assistant', content: '', pending: true }])
+      setMsgs((p) => [...p, { id: uid, role: 'user', content: question }, { id: aid, role: 'assistant', content: '', pending: true }])
       const patch = (fn: (x: Msg) => Msg) => setMsgs((p) => p.map((x) => (x.id === aid ? fn(x) : x)))
       const ctrl = new AbortController()
       abort.current = ctrl
@@ -71,7 +75,7 @@ export function ZestBotChat({
         const res = await fetch('/api/zestbot', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: m, conversationId: convId, mode: brainstorm ? 'brainstorm' : 'chat' }),
+          body: JSON.stringify({ message: question, topic: web ? topic.trim() : undefined, conversationId: convId, mode: brainstorm ? 'brainstorm' : 'chat' }),
           signal: ctrl.signal,
         })
         if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || 'ZestBot is unavailable')
@@ -114,7 +118,7 @@ export function ZestBotChat({
         setBusy(false)
       }
     },
-    [busy, convId, brainstorm, onConversation, toast],
+    [busy, convId, brainstorm, web, topic, onConversation, toast],
   )
 
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user')?.content
@@ -157,7 +161,7 @@ export function ZestBotChat({
                     {!!m.sources?.length && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {m.sources.map((s) => (
-                          <Link key={s.type + s.id} href={s.href} className="rounded-full bg-sky-soft px-2.5 py-1 text-xs font-medium text-sky-deep hover:bg-sky">
+                          <Link key={s.type + s.id} href={s.href} target={s.type === "web" ? "_blank" : undefined} rel="noopener noreferrer" className="max-w-full break-words rounded-full bg-sky-soft px-2.5 py-1 text-xs font-medium text-sky-deep hover:bg-sky">
                             {s.title}
                           </Link>
                         ))}
@@ -202,6 +206,16 @@ export function ZestBotChat({
       </div>
 
       <div className="border-t border-line bg-white p-3 md:p-4">
+        <div className="mx-auto mb-2 max-w-3xl">
+          <button type="button" disabled={busy} aria-pressed={web} onClick={() => setWeb(!web)}
+            className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium', web ? 'border-sky bg-sky-soft text-sky-deep' : 'border-line text-mute')}>
+            <Globe size={14} /> Web ideas{web ? ' · On' : ''}
+          </button>
+          {web && <div className="mt-2">
+            <input aria-label="Public search topic" className="w-full rounded-lg border border-line px-3 py-2 text-sm" placeholder="Public keywords, e.g. robotics" maxLength={100} value={topic} onChange={e => setTopic(e.target.value)} />
+            <p className="mt-1 text-xs text-mute">Only these keywords go to GitHub and Hacker News. This turn skips workspace tools and chat history.</p>
+          </div>}
+        </div>
         <form
           className="mx-auto flex max-w-3xl items-end gap-2"
           onSubmit={(e) => {
@@ -211,7 +225,7 @@ export function ZestBotChat({
         >
           <button
             type="button"
-            onClick={() => setBrainstorm((b) => !b)}
+            disabled={web} onClick={() => setBrainstorm((b) => !b)}
             aria-pressed={brainstorm}
             title="Brainstorm mode"
             className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium', brainstorm ? 'border-[#43297a] bg-[#ece6fb] text-[#43297a]' : 'border-line text-mute hover:bg-canvas')}
@@ -229,7 +243,7 @@ export function ZestBotChat({
               }
             }}
             rows={1}
-            placeholder="Ask ZestBot…"
+            placeholder={web ? "What kind of ideas do you want?" : "Ask ZestBot…"}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-[#d9dce0] px-3.5 py-2.5 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-sky"
           />
           <button disabled={busy || !text.trim()} aria-label="Send" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink text-white disabled:opacity-40">
