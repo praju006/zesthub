@@ -18,9 +18,29 @@ export function SettingsApp({ me, admin, pending, invites, domains, members, tok
   const [email, setEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('member')
   const [domain, setDomain] = useState('')
-  const [tokName, setTokName] = useState('Claude Duet')
+  const [tokName, setTokName] = useState('Claude')
   const [fresh, setFresh] = useState<string | null>(null)
-  const endpoint = `${siteUrl || (typeof window !== 'undefined' ? window.location.origin : '')}/api/mcp`
+  const endpoint = (siteUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '') + '/api/mcp'
+  const [testing, setTesting] = useState(false)
+  async function testConnector() {
+    if (!fresh) return
+    setTesting(true)
+    try {
+      const response = await fetch('/api/mcp', {
+        method: 'POST', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fresh },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      })
+      const tools = (await response.json()).result?.tools
+      if (response.status === 401) toast('Token rejected. Check account approval or create a new token.', 'error')
+      else if (response.ok && tools?.length) toast('Connected to ZestHub · ' + tools.length + ' tools available')
+      else toast('Check the Supabase server key and API token migration on this deployment.', 'error')
+    } catch {
+      toast('Could not reach the connector.', 'error')
+    } finally {
+      setTesting(false)
+    }
+  }
   const done = async (r: { ok: boolean } & { error?: string }, msg: string) => { if (r.ok) { toast(msg); router.refresh() } else toast(r.error ?? 'Failed', 'error') }
 
   return (
@@ -41,9 +61,26 @@ export function SettingsApp({ me, admin, pending, invites, domains, members, tok
 
 
       <section className={`${card} flex flex-col gap-3 p-5`}>
-        <h2 className="font-semibold">Claude Duet &amp; MCP</h2>
-        <p className="text-sm text-mute">Add ZestHub as a custom connector so Claude can search your workspace, list tasks and create ideas or tasks for you. It acts as you, with your permissions.</p>
+        <h2 className="font-semibold">Claude &amp; MCP clients</h2>
+        <p className="text-sm text-mute">Claude can read workspace data including chat and tasks{me.role !== 'guest' && ' and create ideas and tasks'} with your permissions. Use a personal connector and keep your token private.</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm">
+          <li>Create and test a token below.</li>
+          <li>In Claude, go to Customize → Connectors → Add → Custom → Web. Name it ZestHub and paste this URL.</li>
+          <li>Choose No sign in and add a request header named <code>Authorization</code>. Paste the copied header value and connect.</li>
+        </ol>
         <div className="rounded-xl bg-canvas px-3 py-2 font-mono text-xs break-all">{endpoint}</div>
+        <button className={btnGhost + ' self-start'} onClick={() => navigator.clipboard.writeText(endpoint).then(() => toast('URL copied'))}>Copy URL</button>
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">Other MCP clients and HTTP requests</summary>
+          <p className="my-2">Choose Streamable HTTP and use the URL above or /mcp. Set Authorization to Bearer followed by a space and your token. Send JSON via POST with Content-Type application/json and Accept application/json, text/event-stream.</p>
+          <pre className="overflow-auto rounded-xl bg-canvas p-3 text-xs">{[
+            { id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'example', version: '1' } } },
+            { method: 'notifications/initialized' },
+            { id: 2, method: 'tools/list' },
+            { id: 3, method: 'tools/call', params: { name: 'list_projects', arguments: {} } },
+          ].map(message => JSON.stringify({ jsonrpc: '2.0', ...message })).join('\n')}</pre>
+          <p className="mt-2 text-mute">Send each line separately. Use a different token for each client so you can revoke access individually.</p>
+        </details>
         <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); const r = await createApiToken(tokName); if (r.ok) { setFresh(r.data); router.refresh() } else toast(r.error, 'error') }}>
           <input className={`${input} h-10`} value={tokName} onChange={(e) => setTokName(e.target.value)} placeholder="Token name" />
           <button className={`${btnPrimary} h-10 shrink-0`}>Create token</button>
@@ -52,12 +89,15 @@ export function SettingsApp({ me, admin, pending, invites, domains, members, tok
           <div className="rounded-xl border border-sky bg-sky-soft p-3 text-sm">
             <p className="mb-1 font-medium">Copy this token now. It won&apos;t be shown again.</p>
             <code className="block break-all text-xs">{fresh}</code>
-            <button className="mt-2 text-xs font-medium text-sky-deep" onClick={() => navigator.clipboard.writeText(fresh).then(() => toast('Copied'))}>Copy</button>
+            <button className="mt-2 text-xs font-medium text-sky-deep" onClick={() => navigator.clipboard.writeText(fresh).then(() => toast('Copied'))}>Copy token</button>
+            <button className="ml-4 text-xs font-medium" onClick={() => navigator.clipboard.writeText('Bearer ' + fresh).then(() => toast('Header value copied'))}>Copy header value</button>
+            <button className="ml-4 text-xs font-medium" disabled={testing} onClick={testConnector}>{testing ? 'Testing…' : 'Test connection'}</button>
+            <button className="ml-4 text-xs" onClick={() => setFresh(null)}>Hide token</button>
           </div>
         )}
         {tokens.map((t) => (
           <div key={t.id} className="flex items-center justify-between text-sm"><span>{t.name} <span className="text-xs text-mute">…{t.last4} · {t.last_used_at ? `used ${fmtDate(t.last_used_at)}` : 'never used'}</span></span>
-            <button className="text-xs text-[#8a1c1c]" onClick={async () => done(await revokeApiToken(t.id) as any, 'Token revoked')}>Revoke</button></div>
+            <button className="text-xs text-[#8a1c1c]" onClick={async () => { setFresh(null); await done(await revokeApiToken(t.id), 'Token revoked') }}>Revoke</button></div>
         ))}
       </section>
 
