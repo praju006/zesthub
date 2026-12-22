@@ -41,7 +41,7 @@ async function authenticate(req: Request): Promise<Session | null> {
   if (!tok) return null
   const { data: profile } = await admin.from('profiles').select('id, email, role, approved').eq('id', tok.user_id).maybeSingle()
   if (!profile?.approved) return null
-  if (m[1].startsWith('zh_gpt_')) {
+  if (m[1].startsWith('zh_gpt_') || m[1].startsWith('zh_claude_')) {
     if (Date.parse(tok.created_at) + 30 * 86400000 <= Date.now()) return null
     profile.role = 'guest'
   }
