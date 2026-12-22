@@ -26,7 +26,7 @@ const hits = new Map<string, { n: number; reset: number }>()
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } })
 const rpcError = (id: unknown, code: number, message: string) => json({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
-const unauthorized = () => json({ error: 'Invalid or missing token' }, 401, { 'WWW-Authenticate': 'Bearer realm="zesthub"' })
+const unauthorized = () => json({ error: 'Invalid or missing token' }, 401, { 'WWW-Authenticate': 'Bearer realm="zesthub", resource_metadata="https://zest-hub-in.vercel.app/.well-known/oauth-protected-resource/mcp"' })
 
 async function authenticate(req: Request): Promise<Session | null> {
   const m = /^Bearer\s+(zh_[A-Za-z0-9_-]{20,})$/.exec(req.headers.get('authorization') ?? '')
@@ -36,11 +36,15 @@ async function authenticate(req: Request): Promise<Session | null> {
 
 
   const admin = createAdminClient()
-  const { data: tok, error: tokenError } = await admin.from('api_tokens').select('id, user_id').eq('token_hash', hash).is('revoked_at', null).maybeSingle()
+  const { data: tok, error: tokenError } = await admin.from('api_tokens').select('id, user_id, created_at').eq('token_hash', hash).is('revoked_at', null).maybeSingle()
   if (tokenError) throw tokenError
   if (!tok) return null
   const { data: profile } = await admin.from('profiles').select('id, email, role, approved').eq('id', tok.user_id).maybeSingle()
   if (!profile?.approved) return null
+  if (m[1].startsWith('zh_gpt_')) {
+    if (Date.parse(tok.created_at) + 30 * 86400000 <= Date.now()) return null
+    profile.role = 'guest'
+  }
 
   // Recheck revocation, approval and role on every request, even for warm sessions.
   await admin.from('api_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', tok.id)

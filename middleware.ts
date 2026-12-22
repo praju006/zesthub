@@ -3,7 +3,7 @@ import { updateSession } from '@/lib/supabase/middleware'
 import type { NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
-  if (['/mcp', '/api/mcp'].includes(request.nextUrl.pathname)) return
+  if (request.nextUrl.pathname.startsWith('/.well-known/oauth-') || ['/mcp', '/api/mcp'].includes(request.nextUrl.pathname)) return
   return await updateSession(request)
 }
 
