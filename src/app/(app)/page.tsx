@@ -1,3 +1,4 @@
+import { loadBoard } from '@/actions/leads'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarClock, CheckCircle2, FolderKanban, Lightbulb, Trophy } from 'lucide-react'
@@ -8,6 +9,17 @@ import { Zee } from '@/components/zee'
 import { Markdown } from '@/components/markdown'
 import { card } from '@/components/styles'
 import { fmtDate, timeAgo } from '@/lib/cn'
+
+async function LeadPreview() {
+  const result = await loadBoard()
+  if (!result.ok) return null
+  const rows = result.data.rows
+  return <Link href="/leads" className={card+' flex items-center justify-between gap-3 p-5 hover:border-sky-deep'}>
+    <div className="min-w-0"><h2 className="font-semibold">Client leads · {rows.length}</h2>
+    <p className="truncate text-sm text-mute">{rows.length ? rows.slice(0,3).map(r=>r.title+' · '+r.stage).join('  /  ') : 'Add opportunities, request drafts and track follow-ups.'}</p></div>
+    <ArrowRight size={18} className="shrink-0"/>
+  </Link>
+}
 
 async function Brief() {
   const r = await generateDailyBrief()
@@ -51,6 +63,7 @@ export default async function Dashboard() {
         ))}
       </div>
 
+      <Suspense fallback={null}><LeadPreview /></Suspense>
       <div className={`${card} flex gap-4 bg-sky-soft/60 p-5`}>
         <Zee size={48} head mood="happy" className="shrink-0" />
         <div className="min-w-0 flex-1">

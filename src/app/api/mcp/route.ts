@@ -1,3 +1,4 @@
+import { leadTools, handleLeadTool } from '@/lib/leads'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { hashToken } from '@/lib/token'
@@ -19,7 +20,7 @@ const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
 const SERVER = { name: 'zesthub', version: '1.0.0' }
 const WRITE_TOOLS = new Set(['create_idea', 'create_task'])
 
-type Session = { client: any; userId: string; role: string; exp: number }
+type Session = { leads: boolean; client: any; userId: string; role: string; exp: number }
 const sessions = new Map<string, Session>()
 const hits = new Map<string, { n: number; reset: number }>()
 
@@ -41,6 +42,11 @@ async function authenticate(req: Request): Promise<Session | null> {
   if (!tok) return null
   const { data: profile } = await admin.from('profiles').select('id, email, role, approved').eq('id', tok.user_id).maybeSingle()
   if (!profile?.approved) return null
+  let leads = false
+  if (m[1].startsWith('zh_claude_') && ['admin','member'].includes(profile.role)) {
+    const { data } = await admin.from('lead_connections').select('token_id').eq('token_id', tok.id).eq('owner_id', profile.id).maybeSingle()
+    leads = !!data
+  }
   if (m[1].startsWith('zh_gpt_') || m[1].startsWith('zh_claude_')) {
     if (Date.parse(tok.created_at) + 30 * 86400000 <= Date.now()) return null
     profile.role = 'guest'
@@ -49,7 +55,7 @@ async function authenticate(req: Request): Promise<Session | null> {
   // Recheck revocation, approval and role on every request, even for warm sessions.
   await admin.from('api_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', tok.id)
   if (cached && cached.userId === profile.id && cached.exp > Date.now()) {
-    return { ...cached, role: profile.role }
+    return { ...cached, leads, role: profile.role }
   }
 
   // Mint a real session for the user so RLS applies (no service-role queries on their behalf).
@@ -64,7 +70,7 @@ async function authenticate(req: Request): Promise<Session | null> {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${verified.session.access_token}` } },
   })
-  const session: Session = { client, userId: profile.id, role: profile.role, exp: Date.now() + Math.min(2700, verified.session.expires_in - 30) * 1000 }
+  const session: Session = { leads, client, userId: profile.id, role: profile.role, exp: Date.now() + Math.min(2700, verified.session.expires_in - 30) * 1000 }
   sessions.set(hash, session)
   return session
 }
@@ -80,6 +86,7 @@ async function handle(msg: any, s: Session): Promise<Response | null> {
   const { id, method, params } = msg ?? {}
   if (msg?.jsonrpc !== '2.0' || typeof method !== 'string') return rpcError(id, -32600, 'Invalid request')
   if (id === undefined) return null
+  const tools = s.leads ? [...TOOLS, ...leadTools] : TOOLS
   switch (method) {
     case 'initialize':
       return json({ jsonrpc: '2.0', id, result: { protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER, instructions: 'ZestHub is the Zest Sketchpad team workspace: projects, tasks, ideas, hackathons and chat.' } })
@@ -89,23 +96,25 @@ async function handle(msg: any, s: Session): Promise<Response | null> {
       return json({
         jsonrpc: '2.0', id,
         result: {
-          tools: TOOLS.filter(t => s.role !== 'guest' || !WRITE_TOOLS.has(t.name)).map((t) => ({
+          tools: tools.filter(t => s.role !== 'guest' || !WRITE_TOOLS.has(t.name)).map((t) => ({
             name: t.name,
             description: t.description,
             inputSchema: t.input_schema,
-            annotations: { readOnlyHint: !WRITE_TOOLS.has(t.name), destructiveHint: false, openWorldHint: false },
+            annotations: { readOnlyHint: !WRITE_TOOLS.has(t.name) && !['save_lead','return_lead_draft','report_sent_match'].includes(t.name), destructiveHint: false, openWorldHint: false },
           })),
         },
       })
     case 'tools/call': {
       const name = String(params?.name ?? '')
-      if (!TOOLS.some((t) => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`)
+      if (!tools.some((t) => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`)
       if (WRITE_TOOLS.has(name) && s.role === 'guest') {
         return json({ jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text: 'Guests have read-only access.' }] } })
       }
       const args = params?.arguments ?? {}
       if (typeof args !== 'object' || Array.isArray(args)) return rpcError(id, -32602, 'Expected an arguments object')
-      const out = await runTool(name, args, { supabase: s.client, userId: s.userId }).catch(() => ({
+      const out = s.leads && leadTools.some(t=>t.name===name)
+        ? await handleLeadTool(name,args,s.userId)
+        : await runTool(name, args, { supabase: s.client, userId: s.userId }).catch(() => ({
         error: true, result: { error: 'Tool failed. Check arguments and permissions.' }, sources: [],
       }))
       const text = JSON.stringify({ result: out.result, sources: out.sources })

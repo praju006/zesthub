@@ -62,6 +62,8 @@ export function SettingsApp({ me, admin, pending, invites, domains, members, tok
 
       <section className={`${card} flex flex-col gap-3 p-5`}>
         <h2 className="font-semibold">Claude &amp; MCP clients</h2>
+        <p className="text-sm text-mute">For Claude or ChatGPT, use OAuth with <code className="break-all">https://zest-hub-in.vercel.app/mcp</code>. Access lasts 30 days. Claude lead permissions are separate and managed in <a className="underline" href="/leads">Client leads</a>.</p>
+        <h3 className="text-sm font-semibold">Manual token setup</h3>
         <p className="text-sm text-mute">Claude can read workspace data including chat and tasks{me.role !== 'guest' && ' and create ideas and tasks'} with your permissions. Use a personal connector and keep your token private.</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>Create and test a token below.</li>
@@ -96,7 +98,7 @@ export function SettingsApp({ me, admin, pending, invites, domains, members, tok
           </div>
         )}
         {tokens.map((t) => (
-          <div key={t.id} className="flex items-center justify-between text-sm"><span>{t.name} <span className="text-xs text-mute">…{t.last4} · {t.last_used_at ? `used ${fmtDate(t.last_used_at)}` : 'never used'}</span></span>
+          <div key={t.id} className="flex items-center justify-between text-sm"><span>{t.name === 'Claude (read only)' ? 'Claude OAuth · check Leads for extra access' : t.name} <span className="text-xs text-mute">…{t.last4} · {t.last_used_at ? `used ${fmtDate(t.last_used_at)}` : 'never used'}</span></span>
             <button className="text-xs text-[#8a1c1c]" onClick={async () => { setFresh(null); await done(await revokeApiToken(t.id), 'Token revoked') }}>Revoke</button></div>
         ))}
       </section>

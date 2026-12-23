@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  Bell, Box, Gamepad2, Home, Lightbulb, LogOut, Menu, MessageSquare, PenTool, Plus, Search, Settings, Sparkles, Trophy, Users, X, FolderKanban,
+  BriefcaseBusiness, Bell, Box, Gamepad2, Home, Lightbulb, LogOut, Menu, MessageSquare, PenTool, Plus, Search, Settings, Sparkles, Trophy, Users, X, FolderKanban,
 } from 'lucide-react'
 import { AppCtx, type Me } from './app-context'
 import { Avatar } from './ui'
@@ -21,6 +21,7 @@ const NAV = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/chat', label: 'Chat', icon: MessageSquare, badge: 'chat' },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
+  { href: '/leads', label: 'Leads', icon: BriefcaseBusiness },
   { href: '/ideas', label: 'Ideas', icon: Lightbulb },
   { href: '/hackathons', label: 'Hackathons', icon: Trophy },
   { href: '/3d', label: '3D Studio', icon: Box },
