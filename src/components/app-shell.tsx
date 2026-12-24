@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  BriefcaseBusiness, Bell, Box, Gamepad2, Home, Lightbulb, LogOut, Menu, MessageSquare, PenTool, Plus, Search, Settings, Sparkles, Trophy, Users, X, FolderKanban,
+  Inbox, BriefcaseBusiness, Bell, Box, Gamepad2, Home, Lightbulb, LogOut, Menu, MessageSquare, PenTool, Plus, Search, Settings, Sparkles, Trophy, Users, X, FolderKanban,
 } from 'lucide-react'
 import { AppCtx, type Me } from './app-context'
 import { Avatar } from './ui'
@@ -21,6 +21,7 @@ const NAV = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/chat', label: 'Chat', icon: MessageSquare, badge: 'chat' },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
+  { href: '/inbox', label: 'Inbox', icon: Inbox },
   { href: '/leads', label: 'Leads', icon: BriefcaseBusiness },
   { href: '/ideas', label: 'Ideas', icon: Lightbulb },
   { href: '/hackathons', label: 'Hackathons', icon: Trophy },
@@ -79,7 +80,7 @@ export function AppShell({ me, unreadNotifications, unreadChat, children }: { me
   const onChat = path.startsWith('/chat')
 
   const sidebar = (
-    <nav className="flex h-full flex-col gap-1 p-4" aria-label="Main">
+    <nav className="flex h-full flex-col overflow-y-auto gap-1 p-4" aria-label="Main">
       <Link href="/" className="mb-4 flex items-center gap-2.5 px-2 py-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zest-logo.jpg" alt="" className="h-9 w-9 rounded-xl" />
